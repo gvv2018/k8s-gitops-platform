@@ -1,0 +1,109 @@
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-proxmox
+  namespace: crossplane-system
+spec:
+  package: xpkg.upbound.io/valkiriaaquaticamendi/provider-proxmox-bpg:v1.18.0
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault-reviewer
+  namespace: crossplane-system
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vault-reviewer-token
+  namespace: crossplane-system
+  annotations:
+    kubernetes.io/service-account.name: vault-reviewer
+type: kubernetes.io/service-account-token
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vault-reviewer-crossplane-auth-delegator
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: vault-reviewer
+    namespace: crossplane-system
+
+---
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: vault
+  namespace: crossplane-system
+spec:
+  provider:
+    vault:
+      server: "https://vault-01.example.com:8200"
+      path: "secret"
+      version: "v2"
+      auth:
+        kubernetes:
+          mountPath: "kubernetes-kc"
+          role: "crossplane"
+          serviceAccountRef:
+            name: vault-reviewer
+            audiences:
+              - vault
+
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: proxmox-wc-credentials
+  namespace: crossplane-system
+spec:
+  refreshInterval: 60m
+  secretStoreRef:
+    name: vault
+    kind: SecretStore
+  target:
+    name: proxmox-wc-credentials
+    template:
+      engineVersion: v2
+      data:
+        credentials: |
+          {
+            "endpoint": "{{ .endpoint }}",
+            "api_token": "{{ .api_token }}",
+            "insecure": "{{ .insecure }}"
+          }
+  data:
+    - secretKey: api_token
+      remoteRef:
+        key: kubernetes/proxmox-wc
+        property: api_token
+    - secretKey: insecure
+      remoteRef:
+        key: kubernetes/proxmox-wc
+        property: insecure
+    - secretKey: endpoint
+      remoteRef:
+        key: kubernetes/proxmox-wc
+        property: endpoint
+
+---
+apiVersion: proxmoxbpg.crossplane.io/v1beta1
+kind: ProviderConfig
+metadata:
+  name: default
+spec:
+  credentials:
+    source: Secret
+    secretRef:
+      namespace: crossplane-system
+      name: proxmox-wc-credentials
+      key: credentials

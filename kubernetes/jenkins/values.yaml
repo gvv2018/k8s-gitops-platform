@@ -1,0 +1,126 @@
+controller:
+  image:
+    registry: "registry.example.com"
+    repository: "platform/jenkins/jenkins-cert"
+    tag: "2.591-jdk25"
+
+  admin:
+    existingSecret: jenkins-credentials
+    userKey: username
+    passwordKey: password
+
+  installPlugins: false
+            
+  hostAliases:
+  - ip: 172.22.0.121
+    hostnames:
+      - gitlab.example.com
+  - ip: 172.21.0.124
+    hostnames:
+      - registry.example.com
+  - ip: 172.21.0.8
+    hostnames:
+      - ad-01.example.com
+  - ip: 172.20.0.9
+    hostnames:
+      - ad-02.example.com
+  - ip: 172.21.0.29
+    hostnames:
+      - vault-01.example.com
+  - ip: 172.20.0.29
+    hostnames:
+      - vault-02.example.com
+  - ip: 172.21.4.10
+    hostnames:
+      - keycloak.example.com
+
+  JCasC:
+    defaultConfig: false
+    overwriteConfiguration: true    
+    configScripts: 
+      security-oidc: |
+        jenkins:
+          securityRealm:
+            oic:
+              serverConfiguration:
+                wellKnown:
+                  wellKnownOpenIDConfigurationUrl: "https://keycloak.example.com/realms/infra/.well-known/openid-configuration"
+                  scopesOverride: "openid email profile"
+              clientId: "jenkins"
+              clientSecret: "${JENKINS_OIDC_SECRET}"
+              userNameField: "preferred_username"
+              groupsFieldName: "groups"
+              fullNameFieldName: "name"
+              emailFieldName: "email"
+              logoutFromOpenidProvider: true
+              postLogoutRedirectUrl: "https://jenkins-new.example.com/OicLogout"
+
+          authorizationStrategy:
+            globalMatrix:
+              entries:
+                - group:
+                    name: "JENKINS-ADMINS"
+                    permissions:
+                      - "Overall/Administer"
+                - group: 
+                    name: "JENKINS-USERS"
+                    permissions:
+                      - "Overall/Read"
+                      - "Job/Build"
+                      - "Job/Read"
+
+        unclassified:
+          location:
+            url: "https://jenkins-new.example.com"
+        security:
+          gitHostKeyVerificationConfiguration:
+            sshHostKeyVerificationStrategy: "acceptFirstConnectionStrategy"
+  
+  sidecars:
+    configAutoReload:
+      enabled: true     
+      image:
+        registry: "registry.example.com"
+        repository: "platform/kiwigrid/k8s-sidecar"
+        tag: "1.30.1"    
+
+  containerEnv:
+    - name: JENKINS_OIDC_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: jenkins-credentials
+          key: oidc-client-secret
+    - name: JENKINS_ESCAPE_HATCH_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: jenkins-credentials
+          key: escape-hatch-password
+    - name: VAULT_SECRET_ID
+      valueFrom:
+        secretKeyRef:
+          name: jenkins-credentials
+          key: vault-approle-secret-id
+    - name: VAULT_ROLE_ID
+      valueFrom:
+        secretKeyRef:
+          name: jenkins-credentials
+          key: vault-approle-role-id
+
+  resources:
+    requests:
+      cpu: "1"
+      memory: "2Gi"
+    limits:
+      cpu: "2"
+      memory: "4Gi"
+
+  serviceType: ClusterIP
+
+persistence:
+  enabled: true
+  size: "30Gi"
+
+rbac:
+  create: true
+serviceAccount:
+  create: true

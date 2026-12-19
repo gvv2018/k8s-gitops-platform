@@ -1,0 +1,18 @@
+# CA certificate that signed the Keycloak TLS certificate.
+# Headlamp mounts it at /etc/ssl/custom (values.yaml) to trust the OIDC issuer.
+# Replace the placeholder with your CA's public certificate (PEM), for example:
+#   kubectl create configmap keycloak-ca -n headlamp --from-file=keycloak-ca.pem=ca.crt \
+#     --dry-run=client -o yaml
+# Public CA certificate only: never put a private key here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-ca
+  namespace: headlamp
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  keycloak-ca.pem: |
+    -----BEGIN CERTIFICATE-----
+    <your CA certificate, base64 PEM body>
+    -----END CERTIFICATE-----

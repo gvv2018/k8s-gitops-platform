@@ -1,0 +1,137 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: external-etcd
+  namespace: monitoring
+  labels:
+    app: external-etcd
+spec:
+  clusterIP: None
+  ports:
+    - name: metrics
+      port: 2379
+      protocol: TCP
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: external-etcd
+  namespace: monitoring
+  labels:
+    app: external-etcd
+subsets:
+  - addresses:
+      - ip: 172.21.3.200
+        hostname: site01-example-k8s-etcd-1
+      - ip: 172.21.3.201
+        hostname: site01-example-k8s-etcd-2
+      - ip: 172.21.3.202
+        hostname: site01-example-k8s-etcd-3
+    ports:
+      - name: metrics
+        port: 2379
+        protocol: TCP
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: external-etcd
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: external-etcd
+  namespaceSelector:
+    matchNames:
+      - monitoring
+  endpoints:
+    - port: metrics
+      interval: 30s
+      scheme: https
+      tlsConfig:
+        ca:
+          secret:
+            name: etcd-client-cert
+            key: etcd-ca.crt
+        cert:
+          secret:
+            name: etcd-client-cert
+            key: etcd-client.crt
+        keySecret:
+          name: etcd-client-cert
+          key: etcd-client.key
+        insecureSkipVerify: false
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: etcd-alerts
+  namespace: monitoring 
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: etcd
+      rules:
+        # 1. etcd is not reachable at all
+        - alert: EtcdMemberDown
+          expr: absent(up{job="external-etcd"} == 1) or (up{job="external-etcd"} == 0)
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "etcd instance is down"
+            description: "Instance {{ $labels.instance }} of etcd is offline or not reporting metrics."
+
+        # 2. Too few cluster members (no quorum)
+        - alert: EtcdInsufficientMembers
+          expr: sum(up{job="external-etcd"}) < (count(up{job="external-etcd"}) / 2 + 1)
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "etcd cluster insufficient members"
+            description: "etcd cluster does not have quorum. Number of active instances: {{ $value }}."
+
+        # 3. Frequent leader elections
+        - alert: EtcdHighNumberOfLeaderChanges
+          expr: increase(etcd_server_leader_changes_seen_total[1h]) > 3
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "etcd high number of leader changes"
+            description: "A high number of leader changes has destabilized the etcd cluster: {{ $value }} changes in the last hour."
+
+        # 4. The cluster has lost its leader
+        - alert: EtcdNoLeader
+          expr: etcd_server_has_leader == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "etcd no leader"
+            description: "etcd cluster on {{ $labels.instance }} does not have a leader."
+
+        # 5. Database is almost full (over 80%)
+        - alert: EtcdDbSizeLimitNearlyFull
+          expr: etcd_mvcc_db_total_size_in_bytes / etcd_server_quota_backend_bytes > 0.8
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "etcd DB size is nearing its quota limit"
+            description: "etcd DB size is at {{ $value | humanizePercentage }} of limit. Run compaction/defragmentation."
+
+        # 6. High disk write latency (fsync)
+        - alert: EtcdHighFsyncLatency
+          expr: histogram_quantile(0.99, rate(etcd_disk_backend_commit_duration_seconds_bucket[5m])) > 0.25
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "etcd high disk fsync latency"
+            description: "99th percentile of disk fsync duration is {{ $value }} seconds, indicating slow disk performance."
+

@@ -1,0 +1,56 @@
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Subnet
+metadata:
+  name: public-subnet
+  labels:
+    tier: public
+spec:
+  forProvider:
+    region: eu-west-1
+    availabilityZone: eu-west-1a
+    vpcIdRef:
+      name: main-vpc
+    cidrBlock: 10.0.0.0/22
+    mapPublicIpOnLaunch: true
+    tags:
+      Name: public-subnet
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Subnet
+metadata:
+  name: private-subnet
+  labels:
+    tier: private
+spec:
+  forProvider:
+    region: eu-west-1
+    availabilityZone: eu-west-1a
+    vpcIdRef:
+      name: main-vpc
+    cidrBlock: 10.0.4.0/22
+    mapPublicIpOnLaunch: false
+    tags:
+      Name: private-subnet
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Subnet
+metadata:
+  name: db-subnet
+  labels:
+    tier: db
+spec:
+  forProvider:
+    region: eu-west-1
+    availabilityZone: eu-west-1a
+    vpcIdRef:
+      name: main-vpc
+    cidrBlock: 10.0.8.0/22
+    mapPublicIpOnLaunch: false
+    tags:
+      Name: db-subnet
+  providerConfigRef:
+    name: default

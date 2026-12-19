@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: claude-readonly
+  namespace: argocd
+spec:
+  project: default
+
+  source:
+    repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+    targetRevision: main
+    path: kubernetes/claude-readonly/manifests
+    directory:
+      recurse: true
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: claude-readonly
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+
+    syncOptions:
+      - CreateNamespace=true

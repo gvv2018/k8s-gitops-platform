@@ -1,0 +1,4 @@
+crds:
+  annotations:
+    # Removing a CRD deletes every ExternalSecret and the Secrets they own
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false

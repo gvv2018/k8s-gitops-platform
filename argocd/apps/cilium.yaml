@@ -1,0 +1,75 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cilium-helm
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  project: default
+
+  sources:
+    - repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+      targetRevision: main
+      ref: values
+
+    - repoURL: https://github.com/kubernetes-sigs/gateway-api
+      targetRevision: v1.6.1
+      path: config/crd/standard
+    - repoURL: https://helm.cilium.io/
+      chart: cilium
+      targetRevision: 1.20.5
+      helm: 
+        releaseName: cilium
+        valueFiles:
+          - $values/kubernetes/cilium/values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cilium-bgp
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  project: default
+
+  source:
+    repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+    targetRevision: main
+    path: kubernetes/cilium/manifests
+    directory:
+      recurse: true
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crossplane-system
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+
+    syncOptions:
+      - CreateNamespace=true
+
+  ignoreDifferences:
+    - group: pkg.crossplane.io
+      kind: Provider
+      jsonPointers:
+        - /status

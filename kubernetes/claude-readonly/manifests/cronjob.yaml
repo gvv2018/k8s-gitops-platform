@@ -1,0 +1,104 @@
+# On-demand Claude check inside the cluster. Never runs on a schedule (suspend: true):
+# it is a template, start a run with
+#   kubectl create job claude-check-$(date +%s) -n claude-readonly --from=cronjob/claude-readonly
+# or with your own question (see README, "Claude read-only access").
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: claude-readonly
+  namespace: claude-readonly
+spec:
+  suspend: true
+  schedule: "0 0 1 1 *"   # ignored while suspended
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 900
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          serviceAccountName: claude-readonly
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: claude
+              image: registry.example.com/platform/claude-readonly:1.0.0
+              imagePullPolicy: IfNotPresent
+              env:
+                - name: PROMPT
+                  value: >-
+                    Check overall cluster health: Argo CD applications that are not Synced/Healthy,
+                    pods that are not Running/Completed, failing ExternalSecrets, Warning events
+                    from the last hour. Report what is wrong and the likely cause.
+                - name: DISABLE_AUTOUPDATER
+                  value: "1"
+                - name: CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+                  value: "1"
+              # ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN. Optional, so the app stays
+              # healthy before credentials are added; without it the run fails with an auth error.
+              envFrom:
+                - secretRef:
+                    name: claude-readonly-credentials
+                    optional: true
+              # Headless run. Only read-only kubectl commands are allowed to run without a prompt;
+              # anything else is refused. RBAC (rbac.yaml) is the real guard on top of this.
+              command: ["sh", "-c"]
+              args:
+                - >-
+                  exec claude -p "$PROMPT"
+                  --output-format text
+                  --allowedTools
+                  "Bash(kubectl get:*)"
+                  "Bash(kubectl describe:*)"
+                  "Bash(kubectl logs:*)"
+                  "Bash(kubectl top:*)"
+                  "Bash(kubectl events:*)"
+                  "Bash(kubectl api-resources:*)"
+                  "Bash(kubectl api-versions:*)"
+                  "Bash(kubectl explain:*)"
+                  "Bash(kubectl version:*)"
+                  "Bash(kubectl auth can-i:*)"
+                  "Bash(grep:*)"
+                  "Bash(head:*)"
+                  "Bash(tail:*)"
+                  "Bash(sort:*)"
+                  "Bash(wc:*)"
+                  "Bash(jq:*)"
+                  "Read"
+                  --disallowedTools "Write" "Edit" "WebFetch" "WebSearch"
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1Gi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              volumeMounts:
+                - name: home
+                  mountPath: /home/node
+                - name: tmp
+                  mountPath: /tmp
+                - name: instructions
+                  mountPath: /work/CLAUDE.md
+                  subPath: CLAUDE.md
+                  readOnly: true
+          volumes:
+            - name: home
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+            - name: instructions
+              configMap:
+                name: claude-readonly-instructions

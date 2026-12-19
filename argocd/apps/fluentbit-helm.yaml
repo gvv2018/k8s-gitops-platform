@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: fluent-bit-helm
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  sources:
+    - repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+      targetRevision: main
+      ref: values
+
+    - repoURL: https://fluent.github.io/helm-charts
+      chart: fluent-bit
+      targetRevision: 0.59.0
+      helm: 
+        releaseName: fluent-bit
+        valueFiles:
+          - $values/kubernetes/fluent-bit/values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opensearch
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+
+    syncOptions:
+      - CreateNamespace=true

@@ -1,0 +1,31 @@
+apiVersion: virtualenvironmentnetworklinuxbridge.proxmoxbpg.crossplane.io/v1alpha1
+kind: EnvironmentNetworkLinuxBridge
+metadata:
+  annotations:
+    meta.upbound.io/example-id: virtualenvironmentnetworklinuxbridge/v1alpha1/environmentnetworklinuxbridge
+  labels:
+    testing.upbound.io/example-name: vmbr1
+  name: vmbr1
+spec:
+  deletionPolicy: Orphan
+  forProvider:
+    comment: vmbr1
+    name: vmbr1
+    nodeName: pm-01
+    ports:
+    - bond1
+
+---
+apiVersion: virtualenvironmentnetworklinuxvlan.proxmoxbpg.crossplane.io/v1alpha1
+kind: EnvironmentNetworkLinuxVlan
+metadata:
+  annotations:
+    meta.upbound.io/example-id: virtualenvironmentnetworklinuxvlan/v1alpha1/environmentnetworklinuxvlan
+  labels:
+    testing.upbound.io/example-name: vlan88
+  name: vlan88
+spec:
+  deletionPolicy: Orphan
+  forProvider:
+    name: vmbr1.88
+    nodeName: pm-01

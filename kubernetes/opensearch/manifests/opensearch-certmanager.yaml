@@ -1,0 +1,32 @@
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ca-key-pair
+  namespace: opensearch
+spec:
+  refreshInterval: 60m
+  secretStoreRef:
+    name: vault-backend-cluster
+    kind: ClusterSecretStore
+  target:
+    name: ca-key-pair
+    creationPolicy: Owner
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: kubernetes/ca-key-pair
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: kubernetes/ca-key-pair
+        property: tls.key
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ca-issuer
+  namespace: opensearch
+spec:
+  ca:
+    secretName: ca-key-pair

@@ -1,0 +1,68 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crossplane-helm
+  namespace: argocd
+spec:
+  project: default
+
+  sources:
+    - repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+      targetRevision: main
+      ref: values
+
+    - repoURL: https://charts.crossplane.io/stable
+      chart: crossplane
+      targetRevision: 2.5.0
+      helm: 
+        releaseName: crossplane
+        valueFiles:
+          - $values/kubernetes/crossplane/values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crossplane-system
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+
+    syncOptions:
+      - CreateNamespace=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crossplane-proxmox
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  project: default
+
+  source:
+    repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+    targetRevision: main
+    path: kubernetes/crossplane/manifests
+    directory:
+      recurse: true
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crossplane-system
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+
+    syncOptions:
+      - CreateNamespace=true
+
+  ignoreDifferences:
+    - group: pkg.crossplane.io
+      kind: Provider
+      jsonPointers:
+        - /status

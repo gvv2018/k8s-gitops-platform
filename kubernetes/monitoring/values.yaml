@@ -1,0 +1,119 @@
+kubeProxy:
+  enabled: false
+
+defaultRules:
+  rules:
+    kubeProxy: false
+
+prometheus:
+  prometheusSpec:
+    retention: 30d
+    retentionSize: "180GB"
+    podAntiAffinity: hard
+    resources:
+      requests:
+        cpu: "500m"
+        memory: "2Gi"
+      limits:
+        cpu: "2000m"
+        memory: "8Gi"
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: ntnx-volume
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 200Gi
+
+alertmanager:
+  alertmanagerSpec:
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: ntnx-volume
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 10Gi
+    secrets:
+      - rocketchat-credentials
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: 'default'
+      group_by: ['alertname', 'severity']
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 15m
+      routes:
+        - match:
+            severity: critical
+          receiver: 'rocketchat'
+          continue: false
+        - match:
+            severity: warning
+          receiver: 'rocketchat-warnings'
+          continue: false
+    receivers:
+      - name: 'default'
+      - name: 'rocketchat'
+        rocketchat_configs:
+          - api_url: 'http://172.21.0.22:3000'
+            token_file: '/etc/alertmanager/secrets/rocketchat-credentials/token'
+            token_id_file: '/etc/alertmanager/secrets/rocketchat-credentials/token_id'
+            channel: '#k8s-alerts'
+            send_resolved: true
+            text: |
+              {{ if eq .Status "firing" }}:red_circle: FIRING{{ else }}:white_check_mark: RESOLVED{{ end }}
+              {{ range .Alerts }}
+              *Instance:* {{ .Labels.instance }}
+              *Description:* {{ .Annotations.description }}
+              *Status:* {{ .Status }}
+              {{ end }}
+      - name: 'rocketchat-warnings'
+        rocketchat_configs:
+          - api_url: 'http://172.21.0.22:3000'
+            token_file: '/etc/alertmanager/secrets/rocketchat-credentials/token'
+            token_id_file: '/etc/alertmanager/secrets/rocketchat-credentials/token_id'
+            channel: '#k8s-warnings'
+            send_resolved: true
+            text: |
+              {{ if eq .Status "firing" }}:warning: FIRING{{ else }}:white_check_mark: RESOLVED{{ end }}
+              {{ range .Alerts }}
+              *Instance:* {{ .Labels.instance }}
+              *Description:* {{ .Annotations.description }}
+              *Status:* {{ .Status }}
+              {{ end }}
+
+grafana:
+  replicas: 1
+  deploymentStrategy:
+    type: Recreate
+    rollingUpdate: null
+
+  persistence:
+    enabled: true
+    size: 40Gi
+    storageClassName: ntnx-volume
+
+  envFromSecret: grafana-keycloak
+
+  grafana.ini:
+    server:
+      root_url: https://grafana-k8s.example.com
+
+    auth.generic_oauth:
+      enabled: true
+      name: Keycloak
+      tls_skip_verify_insecure: true
+      allow_sign_up: true
+      client_id: grafana-k8s
+      scopes: openid profile email
+      auth_url: https://keycloak.example.com/realms/infra/protocol/openid-connect/auth
+      token_url: https://keycloak.example.com/realms/infra/protocol/openid-connect/token
+      api_url: https://keycloak.example.com/realms/infra/protocol/openid-connect/userinfo
+      allow_assign_grafana_admin: true
+      role_attribute_path: "contains(groups[*], 'GRAFANA-K8S-ADMINS') && 'GrafanaAdmin' || 'Viewer'"
+      role_attribute_strict: true

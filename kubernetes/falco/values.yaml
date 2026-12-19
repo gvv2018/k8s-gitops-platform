@@ -1,0 +1,72 @@
+# One pod per node, control plane included (chart default tolerations)
+controller:
+  kind: daemonset
+
+# eBPF probe built into Falco: no kernel module or headers needed
+driver:
+  kind: modern_ebpf
+
+# Adds pod / namespace / image to events; nodes run containerd only
+collectors:
+  containerEngine:
+    engines:
+      docker:
+        enabled: false
+      podman:
+        enabled: false
+      containerd:
+        enabled: false
+      cri:
+        enabled: true
+        sockets: ["/run/containerd/containerd.sock"]
+
+# Rules are pinned here instead of being updated at runtime
+falcoctl:
+  artifact:
+    install:
+      enabled: true
+    follow:
+      enabled: false
+  config:
+    artifact:
+      install:
+        refs: ["falco-rules:5.2.0"]
+
+falco:
+  # Minimum rule priority to load; events go to stdout -> Fluent Bit -> OpenSearch
+  priority: notice
+  json_output: true
+  # Config changes restart the pods through the chart checksums
+  watch_config_files: false
+
+# Exceptions for known-good behaviour go here
+customRules: {}
+
+metrics:
+  enabled: true
+  interval: 1m
+serviceMonitor:
+  create: true
+  interval: 60s
+  labels:
+    release: prometheus
+grafana:
+  dashboards:
+    enabled: true
+
+# Falco -> Alertmanager -> Rocket.Chat (#k8s-alerts / #k8s-warnings)
+falcosidekick:
+  enabled: true
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+  config:
+    alertmanager:
+      hostport: http://prometheus-kube-prometheus-alertmanager.monitoring.svc:9093
+      # Chart default is v1, which Alertmanager has removed
+      endpoint: /api/v2/alerts
+      minimumpriority: warning

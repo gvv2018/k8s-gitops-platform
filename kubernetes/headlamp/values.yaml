@@ -1,0 +1,22 @@
+env:
+  - name: SSL_CERT_DIR
+    value: /etc/ssl/custom
+
+volumes:
+  - name: keycloak-ca
+    configMap:
+      name: keycloak-ca
+
+volumeMounts:
+  - name: keycloak-ca
+    mountPath: /etc/ssl/custom
+    readOnly: true
+
+config:
+  oidc:
+    secret:
+      create: false
+    externalSecret:
+      enabled: true
+      name: headlamp-oidc
+    callback: "https://headlamp.example.com/oidc-callback"

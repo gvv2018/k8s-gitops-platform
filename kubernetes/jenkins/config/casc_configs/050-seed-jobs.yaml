@@ -1,0 +1,330 @@
+jobs:
+  - script: >
+      pipelineJob('ARISTA-BACKUP') {
+        triggers {
+          cron('H 1 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-arista-backup')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('CISCO-ALL-BACKUP') {
+        triggers {
+          cron('H 2 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-cisco-all-backup')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('CISCO-ROOT-BACKUP') {
+        triggers {
+          cron('H 2 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-cisco-root-backup')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('CISCO-MASTER-TO-SLAVE') {
+        triggers {
+          cron('H 23 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('cisco-master-to-slave/Jenkinsfile-cisco')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('OPNSENSE-BACKUP') {
+        triggers {
+          cron('H 4 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-opnsense-backup')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('MIKROTIK-GET-OS-VERSION') {
+        triggers {
+          cron('H 2 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-mikrotik-all')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('MIKROTIK-FIX') {
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-mikrotik-fix')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('RADIUS-USERS') {
+        parameters {
+          choiceParam('job_type', ['show_users', 'add_user', 'passwd_user', 'delete_user'], 'Radius JOB Type')
+          stringParam('radius_user', '', 'User name')
+          nonStoredPasswordParam('radius_pass', 'User password not use ! @ ` "')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-radius')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('RADIUS-DEVICES') {
+        parameters {
+          choiceParam('job_type', ['show_devices', 'add_device', 'passwd_device', 'delete_device'], 'Radius JOB Type')
+          choiceParam('device_type', ['mikrotik', 'cisco', 'arista'], 'Device Type')
+          stringParam('device_name', '', 'Device name')
+          stringParam('device_ip', '', 'Device IP')
+          nonStoredPasswordParam('device_pass', 'Device password')
+          stringParam('device_description', '', 'Decription')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-radius-nas')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('OPNSENSE-VPN-BLOCK') {
+        triggers {
+          cron('H H/2 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/opnsense.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('wgscripts/Jenkinsfile')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('OPNSENSE-VPN-ADD') {
+        parameters {
+          choiceParam('user_type', ['mikrotik', 'pc'], 'Client type')
+          stringParam('user_name', '', 'User name (Example: vpnuser01)')
+          stringParam("prefix", '', 'Client network (Example: 172.22.128.0/29)')
+          choiceParam('routers_group', ['opnsense-first', 'opnsense-second'], 'Routers group')
+          textParam('notes', 'REQ-0001, TENANT01, contact: ops@example.com', 'Request number, tenant, contacts')
+          stringParam('tenant', 'TENANT01', 'Tenant ID (Example: TENANT01)')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/opnsense.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-add')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('OPNSENSE-VPN-DELETE') {
+        parameters {
+          choiceParam('user_type', ['mikrotik', 'pc'], 'Client type')
+          stringParam('user_name', '', 'User name (Example: vpnuser01)')
+          stringParam("prefix", '', 'Client network (Example: 172.22.128.0/29)')
+          choiceParam('routers_group', ['opnsense-first', 'opnsense-second'], 'Routers group')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/opnsense.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-cleaning')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('CHANGE-VMs-PASSWORD') {
+        triggers {
+          cron('H 1 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/virtualmachines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('change_pass_vm/jenkins')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('NUTANIX-VMs-2-NAUTOBOT') {
+        triggers {
+          cron('H 22 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/virtualmachines.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('nutanix/jenkinsfile_get_vms')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('FLUENT-BIT-DEVICES') {
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/os-logger.git')
+                  credentials('gitlab_vault') 
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }
+  - script: >
+      pipelineJob('MIKROTIK-GET-LOG-DST') {
+        triggers {
+          cron('H 2 * * *')
+        }
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote { 
+                  url('git@gitlab.example.com:platform/jenkins-pipelines.git')
+                  credentials('gitlab_vault')
+                }
+                branch('main')
+              }
+            }
+            scriptPath('Jenkinsfile-mikrotik-log-dst')
+          }
+        }
+      }

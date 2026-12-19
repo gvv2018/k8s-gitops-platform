@@ -1,0 +1,69 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opensearch
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  project: default
+
+  source:
+    repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+    targetRevision: main
+    path: kubernetes/opensearch/manifests
+    directory:
+      recurse: true
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opensearch
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+
+    syncOptions:
+      - CreateNamespace=true
+
+  ignoreDifferences:
+    - group: pkg.crossplane.io
+      kind: Provider
+      jsonPointers:
+        - /status
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opensearch-operator-helm
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  project: default
+
+  sources:
+    - repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+      targetRevision: main
+      ref: values
+
+    - repoURL: https://opensearch-project.github.io/opensearch-k8s-operator
+      chart: opensearch-operator
+      targetRevision: 3.0.14
+      helm: 
+        releaseName: opensearch-operator
+        valueFiles:
+          - $values/kubernetes/opensearch/values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: opensearch
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

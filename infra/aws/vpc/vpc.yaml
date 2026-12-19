@@ -1,0 +1,33 @@
+# Main VPC 10.0.0.0/20, split into three /22 subnets:
+#   public  10.0.0.0/22  - internet facing, bastion lives here
+#   private 10.0.4.0/22  - no internet route, reachable only from bastion
+#   db      10.0.8.0/22  - no internet route, reachable only from bastion
+#   spare   10.0.12.0/22 - unused, left for later
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: VPC
+metadata:
+  name: main-vpc
+spec:
+  forProvider:
+    region: eu-west-1
+    cidrBlock: 10.0.0.0/20
+    enableDnsSupport: true
+    enableDnsHostnames: true
+    tags:
+      Name: main-vpc
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: InternetGateway
+metadata:
+  name: main-igw
+spec:
+  forProvider:
+    region: eu-west-1
+    vpcIdRef:
+      name: main-vpc
+    tags:
+      Name: main-igw
+  providerConfigRef:
+    name: default

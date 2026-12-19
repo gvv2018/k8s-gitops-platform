@@ -1,0 +1,64 @@
+---
+apiVersion: opensearch.org/v1
+kind: OpenSearchCluster
+metadata:
+  name: opensearch
+  namespace: opensearch
+spec:
+  general:
+    serviceName: os-example
+    version: "3.9.0"
+  nodePools:
+    - component: data
+      replicas: 6
+      persistence:
+        pvc:
+          storageClass: ntnx-volume
+          accessModes:
+          - ReadWriteOnce
+      diskSize: "300Gi"
+      resources:
+        limits:
+          cpu: 6
+          memory: "20Gi"
+        requests:
+          cpu: 6
+          memory: "20Gi"
+      roles:
+        - "cluster_manager"
+        - "data"
+      jvm: -Xmx10G -Xms10G
+  security:
+    config:
+      adminCredentialsSecret:
+        name: admin-credentials-secret
+      securityConfigSecret:
+        name: securityconfig-secret
+    tls:
+      transport:
+        generate: true
+        perNode: false
+        duration: "8760h"
+        rotateDaysBeforeExpiry: 30
+      http:
+        generate: true
+        duration: "8760h"
+        rotateDaysBeforeExpiry: 30
+  dashboards:
+    enable: true
+    opensearchCredentialsSecret:
+      name: admin-credentials-secret
+    version: "3.9.0"
+    replicas: 2
+    resources:
+      limits:
+        cpu: "500m"
+        memory: "1024Mi"
+      requests:
+        cpu: "500m"
+        memory: "1024Mi"
+    tls:
+      enable: true
+      generate: true
+    service:
+      type: LoadBalancer

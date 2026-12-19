@@ -1,0 +1,29 @@
+---
+apiVersion: virtualenvironmentvm.proxmoxbpg.crossplane.io/v1alpha1
+kind: EnvironmentVM
+metadata:
+  annotations:
+    meta.upbound.io/example-id: virtualenvironmentvm/v1alpha1/environmentvm
+  name: test-vm-01
+spec:
+  deletionPolicy: Orphan
+  forProvider:
+    nodeName: pm-01
+    name: test-vm-01
+    description: "Createdd by Crossplane"
+    tags:
+    - corssplane
+    - test
+    cpu:
+    - cores: 2
+    memory:
+    - dedicated: 2048
+    disk:
+    - datastoreId: local-lvm
+      size: 10
+      interface: scsi0
+    networkDevice:
+      - bridge: vmbr1
+        vlanId: 88
+  providerConfigRef:
+    name: default

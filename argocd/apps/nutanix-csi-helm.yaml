@@ -1,0 +1,72 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nutanix-csi-helm
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  project: default
+  ignoreDifferences:
+    - group: snapshot.storage.k8s.io
+      kind: VolumeSnapshotClass
+      name: nutanix-snapshot-class
+      jsonPointers:
+        - /metadata/labels
+        - /metadata/managedFields
+
+  sources:
+    - repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+      targetRevision: main
+      ref: values
+
+    - repoURL: https://nutanix.github.io/helm-releases
+      chart: nutanix-csi-storage
+      targetRevision: "3.10.0"
+      helm: 
+        releaseName: nutanix-csi
+        valueFiles:
+          - $values/kubernetes/nutanix-csi/values.yaml
+        
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ntnx-system
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - ApplyOutOfSyncOnly=true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: nutanix-csi
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  project: default
+
+  source:
+    repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+    targetRevision: main
+    path: kubernetes/nutanix-csi/manifests
+    directory:
+      recurse: true
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ntnx-csi
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+
+    syncOptions:
+      - CreateNamespace=true

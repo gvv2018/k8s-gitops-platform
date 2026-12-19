@@ -1,0 +1,38 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cnpg-helm
+  namespace: argocd
+  annotations:
+    # CRDs (postgresql.cnpg.io) must exist before apps that create Cluster resources, e.g. keycloak
+    argocd.argoproj.io/sync-wave: "-10"
+    argocd.argoproj.io/sync-options: Delete=false,Prune=false
+spec:
+  project: default
+
+  sources:
+    - repoURL: git@github.com:gvv2018/k8s-gitops-platform.git
+      targetRevision: main
+      ref: values
+
+    - repoURL: https://cloudnative-pg.github.io/charts
+      chart: cloudnative-pg
+      targetRevision: 0.30.0
+      helm:
+        releaseName: cnpg
+        valueFiles:
+          - $values/kubernetes/cnpg/values.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cnpg-system
+
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+
+    syncOptions:
+      - CreateNamespace=true
+      # CRDs are too large for client-side apply
+      - ServerSideApply=true

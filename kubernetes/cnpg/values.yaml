@@ -1,0 +1,19 @@
+# CloudNativePG operator (chart cloudnative-pg)
+# Postgres clusters themselves live next to the app that uses them,
+# e.g. kubernetes/keycloak/postgres.yaml
+
+crds:
+  create: true
+
+# Operator watches all namespaces
+config:
+  clusterWide: true
+
+replicaCount: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 200Mi
+  limits:
+    memory: 512Mi

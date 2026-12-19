@@ -1,0 +1,43 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-postgres
+  namespace: keycloak
+
+spec:
+  instances: 3
+
+  bootstrap:
+    initdb:
+      database: keycloak
+      owner: keycloak
+      secret:
+        name: keycloak-db-user
+
+  storage:
+    size: 40Gi
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+  
+  backup:
+    volumeSnapshot:
+      className: nutanix-snapshot-class
+      online: false
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: keycloak-postgres-daily
+  namespace: keycloak
+spec:
+  schedule: "0 0 2 * * *"
+  cluster:
+    name: keycloak-postgres
+  method: volumeSnapshot
+  backupOwnerReference: self

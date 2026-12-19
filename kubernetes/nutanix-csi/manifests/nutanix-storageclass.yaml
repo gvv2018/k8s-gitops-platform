@@ -1,0 +1,16 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ntnx-volume
+  annotations:
+    storageclass.kubernetes.io/is-default-class: 'true'
+provisioner: csi.nutanix.com
+parameters:
+  description: default-storageclass
+  storageContainer: k8s
+  storageType: NutanixVolumes
+  csi.storage.k8s.io/fstype: ext4
+
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: Immediate

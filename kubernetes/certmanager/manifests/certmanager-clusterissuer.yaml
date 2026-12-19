@@ -1,0 +1,29 @@
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: ca-issuer
+spec:
+  ca:
+    secretName: internal-ca
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: internal-ca
+  namespace: cert-manager
+spec:
+  refreshInterval: 60m
+  secretStoreRef:
+    name: vault-backend-cluster
+    kind: ClusterSecretStore
+  target:
+    name: internal-ca
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: kubernetes/ca-key-pair
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: kubernetes/ca-key-pair
+        property: tls.key

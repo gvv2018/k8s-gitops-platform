@@ -1,0 +1,29 @@
+apiVersion: ec2.aws.upbound.io/v1beta2
+kind: Instance
+metadata:
+  name: bastion
+  labels:
+    app: bastion
+spec:
+  # AMI is set only at creation: AWS resolves the latest Ubuntu 24.04 image
+  # from the public SSM parameter, and later AMI updates don't recreate it.
+  initProvider:
+    ami: ami-04df7d76c1b804451
+  forProvider:
+    region: eu-west-1
+    instanceType: t3.micro
+    keyName: my-windows
+    associatePublicIpAddress: true
+    # Network and security groups come from infra/aws/vpc.
+    subnetIdRef:
+      name: public-subnet
+    vpcSecurityGroupIdRefs:
+      - name: public-sg
+      - name: bastion-sg
+    rootBlockDevice:
+      volumeSize: 8
+      volumeType: gp3
+    tags:
+      Name: bastion
+  providerConfigRef:
+    name: default

@@ -1,0 +1,14 @@
+createPrismCentralSecret: false
+authType: basic-auth 
+pcSecretName: ntnx-pc-secret
+
+createSecret: false
+peSecretName: ntnx-secret
+
+createPESecrets: false
+
+servicemonitor:
+  enabled: true
+  labels:
+    k8s-app: csi-driver
+

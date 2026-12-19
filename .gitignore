@@ -1,0 +1,6 @@
+# Real credentials, never commit
+aws-secret.yaml
+*.ini
+
+# Claude Code personal settings (permissions you approved locally)
+.claude/settings.local.json

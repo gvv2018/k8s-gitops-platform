@@ -1,0 +1,174 @@
+nautobot:
+  django:
+    existingSecret: "nautobot-secretkey"
+    existingSecretSecretKeyKey: "NAUTOBOT_SECRET_KEY"
+
+  image:
+    registry: "registry.example.com/platform"
+    repository: "nautobot/nautobot-vault"
+    tag: "2.4.3-py3.11"
+
+  extraEnvVars:
+    - name: NAUTOBOT_AUTH_LDAP_BIND_DN
+      valueFrom:
+        secretKeyRef:
+          name: nautobot-ldap-credentials
+          key: username
+    - name: NAUTOBOT_AUTH_LDAP_BIND_PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: nautobot-ldap-credentials
+          key: password
+
+  livenessProbe:
+    enabled: true
+    httpGet:
+      path: "/health"
+      port: "http"
+  readinessProbe:
+    enabled: true
+    httpGet:
+      path: "/health"
+      port: "http"
+
+  db:
+    engine: "django.db.backends.mysql"
+    host: "172.21.3.129"
+    name: "nautobot"
+    port: 3306
+    existingSecret: "nautobot-mariadb-secret"
+    existingSecretUsernameKey: "username"
+    existingSecretPasswordKey: "password"
+
+  redis:
+    existingSecret: nautobot-redis-credentials
+    existingSecretPasswordKey: secret
+
+  config: |
+    import os
+    import sys
+
+    from nautobot.core.settings import *  # noqa F401,F403
+    from nautobot.core.settings_funcs import is_truthy, parse_redis_connection
+
+    import ldap
+    from django_auth_ldap.config import LDAPSearch, NestedActiveDirectoryGroupType
+
+    AUTH_LDAP_SERVER_URI = "ldaps://ad-01.example.com:636"
+    AUTH_LDAP_BIND_DN = os.environ.get("NAUTOBOT_AUTH_LDAP_BIND_DN")
+    AUTH_LDAP_BIND_PASSWORD = os.environ.get("NAUTOBOT_AUTH_LDAP_BIND_PASSWORD")
+
+    ldap.set_option(ldap.OPT_X_TLS_REQUIRE_CERT, ldap.OPT_X_TLS_NEVER)
+
+    AUTH_LDAP_CONNECTION_OPTIONS = {
+      ldap.OPT_REFERRALS: 0,
+      ldap.OPT_X_TLS_REQUIRE_CERT: ldap.OPT_X_TLS_NEVER,
+      ldap.OPT_X_TLS_NEWCTX: 0
+    }
+
+    AUTH_LDAP_USER_SEARCH = LDAPSearch(
+    "DC=corp,DC=example,DC=com",
+      ldap.SCOPE_SUBTREE,
+      "(sAMAccountName=%(user)s)"
+    )
+
+    AUTH_LDAP_USER_DN_TEMPLATE = None
+
+    AUTH_LDAP_GROUP_SEARCH = LDAPSearch(
+      "OU=NAUTOBOT,DC=corp,DC=example,DC=com",
+      ldap.SCOPE_SUBTREE,
+      "(objectClass=group)"
+    )
+
+    AUTH_LDAP_GROUP_TYPE = NestedActiveDirectoryGroupType()
+    AUTH_LDAP_REQUIRE_GROUP = "CN=NAUTOBOT-USERS,OU=NAUTOBOT,DC=corp,DC=example,DC=com"
+
+    AUTH_LDAP_USER_FLAGS_BY_GROUP = {
+      "is_active": "CN=NAUTOBOT-USERS,OU=NAUTOBOT,DC=corp,DC=example,DC=com",
+      "is_staff": "CN=NAUTOBOT-USERS,OU=NAUTOBOT,DC=corp,DC=example,DC=com",
+      "is_superuser": "CN=NAUTOBOT-ADMINS,OU=NAUTOBOT,DC=corp,DC=example,DC=com",
+    }
+    AUTH_LDAP_ALWAYS_UPDATE_USER = True
+    AUTH_LDAP_CACHE_TIMEOUT = 3600
+    AUTH_LDAP_FIND_GROUP_PERMS = True
+    AUTH_LDAP_MIRROR_GROUPS = False
+
+    AUTH_LDAP_USER_ATTR_MAP = {
+      "first_name": "givenName",
+      "last_name": "sn",
+      "email": "mail",
+    }
+
+    AUTHENTICATION_BACKENDS = [
+      "django_auth_ldap.backend.LDAPBackend",
+      "nautobot.core.authentication.ObjectPermissionBackend",
+    ]
+
+    if DATABASES["default"]["ENGINE"].endswith("mysql"):
+        DATABASES["default"]["OPTIONS"] = {"charset": "utf8mb4"}
+
+    CSRF_TRUSTED_ORIGINS = [
+      "https://nautobot.example.com",
+      "https://nautobot-proxy.example.com",
+    ]
+
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "formatters": {
+            "normal": {
+                "format": "%(asctime)s.%(msecs)03d %(levelname)-7s %(name)s :\n  %(message)s",
+                "datefmt": "%H:%M:%S",
+            },
+            "verbose": {
+                "format": "%(asctime)s.%(msecs)03d %(levelname)-7s %(name)-20s %(filename)-15s %(funcName)30s() :\n  %(message)s",
+                "datefmt": "%H:%M:%S",
+            },
+        },
+        "handlers": {
+            "normal_console": {
+                "level": "INFO",
+                "class": "logging.StreamHandler",
+                "formatter": "normal",
+            },
+            "verbose_console": {
+                "level": "DEBUG",
+                "class": "logging.StreamHandler",
+                "formatter": "verbose",
+            },
+        },
+        "loggers": {
+            "django": {"handlers": ["normal_console"], "level": "INFO"},
+            "django_auth_ldap": {"handlers": ["verbose_console"], "level": "INFO", "propagate": False},
+            "nautobot": {
+                "handlers": ["verbose_console" if DEBUG else "normal_console"],
+                "level": "DEBUG" if DEBUG else "INFO",
+            },
+        },
+    }
+
+    INSTALLATION_METRICS_ENABLED = is_truthy(os.getenv("NAUTOBOT_INSTALLATION_METRICS_ENABLED", "True"))
+
+    PLUGINS = [
+      "nautobot_bgp_models",
+    ]
+
+celery:
+  livenessProbe:
+    enabled: false
+  readinessProbe:
+    enabled: false
+
+postgresql:
+  enabled: false
+
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    existingSecret: nautobot-redis-credentials
+    existingSecretPasswordKey: secret
+  image:
+    repository: "redis"
+    tag: "7.4.8-bookworm"
+    pullPolicy: "Always"

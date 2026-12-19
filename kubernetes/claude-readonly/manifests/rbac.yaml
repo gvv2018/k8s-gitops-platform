@@ -1,0 +1,102 @@
+# Read-only access for the Claude Code agent (.claude/agents/k8s-readonly.md).
+# get/list/watch only. Secrets are deliberately NOT readable.
+# RBAC cannot express "everything except secrets", so groups are listed explicitly:
+# when a new operator/CRD group is added to the cluster, add it to the list below.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: claude-readonly
+  namespace: claude-readonly
+---
+# Long-lived token, filled in by Kubernetes. Used to build the local kubeconfig (see README).
+# Delete and let Argo CD recreate it to rotate the token.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: claude-readonly-token
+  namespace: claude-readonly
+  annotations:
+    kubernetes.io/service-account.name: claude-readonly
+type: kubernetes.io/service-account-token
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: claude-readonly
+rules:
+  # Core group, everything except secrets
+  - apiGroups: [""]
+    resources:
+      - pods
+      - pods/log
+      - services
+      - endpoints
+      - configmaps
+      - events
+      - namespaces
+      - nodes
+      - persistentvolumes
+      - persistentvolumeclaims
+      - serviceaccounts
+      - replicationcontrollers
+      - resourcequotas
+      - limitranges
+      - componentstatuses
+    verbs: ["get", "list", "watch"]
+
+  # Built-in groups
+  - apiGroups:
+      - admissionregistration.k8s.io
+      - apiextensions.k8s.io
+      - apiregistration.k8s.io
+      - apps
+      - autoscaling
+      - batch
+      - certificates.k8s.io
+      - coordination.k8s.io
+      - discovery.k8s.io
+      - events.k8s.io
+      - flowcontrol.apiserver.k8s.io
+      - metrics.k8s.io
+      - networking.k8s.io
+      - node.k8s.io
+      - policy
+      - rbac.authorization.k8s.io
+      - scheduling.k8s.io
+      - snapshot.storage.k8s.io
+      - storage.k8s.io
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+
+  # Operators and CRDs used in this repo
+  - apiGroups:
+      - argoproj.io
+      - cert-manager.io
+      - acme.cert-manager.io
+      - cilium.io
+      - gateway.networking.k8s.io
+      - external-secrets.io
+      - generators.external-secrets.io
+      - k8s.keycloak.org
+      - postgresql.cnpg.io
+      - monitoring.coreos.com
+      - opensearch.org
+      - pkg.crossplane.io
+      - apiextensions.crossplane.io
+      - proxmoxbpg.crossplane.io
+      - virtualenvironmentfirewallrules.proxmoxbpg.crossplane.io
+    resources: ["*"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: claude-readonly
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: claude-readonly
+subjects:
+  - kind: ServiceAccount
+    name: claude-readonly
+    namespace: claude-readonly

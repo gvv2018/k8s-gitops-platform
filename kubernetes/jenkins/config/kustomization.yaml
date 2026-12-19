@@ -1,0 +1,17 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: jenkins
+
+configMapGenerator:
+  - name: jenkins-casc
+    files:
+      - casc_configs/020-credentials.yaml
+      - casc_configs/030-clouds-k8s.yaml
+      - casc_configs/040-nodes-static.yaml
+      - casc_configs/050-seed-jobs.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    jenkins-jenkins-config: "true"

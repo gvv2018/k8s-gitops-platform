@@ -1,0 +1,199 @@
+# public-sg  - for hosts in the public subnet: TCP 22 and 443 from anywhere.
+# bastion-sg - attached only to the bastion. Has no rules of its own; it is
+#              the source that private-sg and db-sg allow traffic from.
+# private-sg - for hosts in the private subnet: inbound only from bastion-sg.
+# db-sg      - for hosts in the db subnet: inbound only from bastion-sg.
+# The provider removes AWS's default allow-all egress, so egress is set
+# explicitly on every group.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: public-sg
+spec:
+  forProvider:
+    region: eu-west-1
+    vpcIdRef:
+      name: main-vpc
+    name: public-sg
+    description: SSH and HTTPS from the internet
+    tags:
+      Name: public-sg
+  providerConfigRef:
+    name: default
+---
+# Restrict cidrIpv4 to your own IP (x.x.x.x/32) instead of the whole internet.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupIngressRule
+metadata:
+  name: public-ssh-in
+spec:
+  forProvider:
+    region: eu-west-1
+    securityGroupIdRef:
+      name: public-sg
+    ipProtocol: tcp
+    fromPort: 22
+    toPort: 22
+    cidrIpv4: 0.0.0.0/0
+    description: SSH
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupIngressRule
+metadata:
+  name: public-https-in
+spec:
+  forProvider:
+    region: eu-west-1
+    securityGroupIdRef:
+      name: public-sg
+    ipProtocol: tcp
+    fromPort: 443
+    toPort: 443
+    cidrIpv4: 0.0.0.0/0
+    description: HTTPS
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupEgressRule
+metadata:
+  name: public-all-out
+spec:
+  forProvider:
+    region: eu-west-1
+    securityGroupIdRef:
+      name: public-sg
+    ipProtocol: "-1"
+    cidrIpv4: 0.0.0.0/0
+    description: All outbound
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: bastion-sg
+  labels:
+    app: bastion
+spec:
+  forProvider:
+    region: eu-west-1
+    vpcIdRef:
+      name: main-vpc
+    name: bastion-sg
+    description: Identifies the bastion host
+    tags:
+      Name: bastion-sg
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupEgressRule
+metadata:
+  name: bastion-all-out
+spec:
+  forProvider:
+    region: eu-west-1
+    securityGroupIdRef:
+      name: bastion-sg
+    ipProtocol: "-1"
+    cidrIpv4: 0.0.0.0/0
+    description: All outbound
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: private-sg
+spec:
+  forProvider:
+    region: eu-west-1
+    vpcIdRef:
+      name: main-vpc
+    name: private-sg
+    description: Private subnet, access only from bastion
+    tags:
+      Name: private-sg
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupIngressRule
+metadata:
+  name: private-from-bastion
+spec:
+  forProvider:
+    region: eu-west-1
+    securityGroupIdRef:
+      name: private-sg
+    referencedSecurityGroupIdRef:
+      name: bastion-sg
+    ipProtocol: "-1"
+    description: All traffic from bastion
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupEgressRule
+metadata:
+  name: private-vpc-out
+spec:
+  forProvider:
+    region: eu-west-1
+    securityGroupIdRef:
+      name: private-sg
+    ipProtocol: "-1"
+    cidrIpv4: 10.0.0.0/20
+    description: Outbound inside the VPC only
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroup
+metadata:
+  name: db-sg
+spec:
+  forProvider:
+    region: eu-west-1
+    vpcIdRef:
+      name: main-vpc
+    name: db-sg
+    description: DB subnet, access only from bastion
+    tags:
+      Name: db-sg
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupIngressRule
+metadata:
+  name: db-from-bastion
+spec:
+  forProvider:
+    region: eu-west-1
+    securityGroupIdRef:
+      name: db-sg
+    referencedSecurityGroupIdRef:
+      name: bastion-sg
+    ipProtocol: "-1"
+    description: All traffic from bastion
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: SecurityGroupEgressRule
+metadata:
+  name: db-vpc-out
+spec:
+  forProvider:
+    region: eu-west-1
+    securityGroupIdRef:
+      name: db-sg
+    ipProtocol: "-1"
+    cidrIpv4: 10.0.0.0/20
+    description: Outbound inside the VPC only
+  providerConfigRef:
+    name: default

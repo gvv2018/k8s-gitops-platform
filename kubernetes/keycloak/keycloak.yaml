@@ -1,0 +1,33 @@
+apiVersion: k8s.keycloak.org/v2beta1
+kind: Keycloak
+metadata:
+  name: keycloak
+  namespace: keycloak
+
+spec:
+  instances: 2
+  db:
+    vendor: postgres
+    host: keycloak-postgres-rw
+    port: 5432
+    database: keycloak
+
+    usernameSecret:
+      name: keycloak-db-user
+      key: username
+
+    passwordSecret:
+      name: keycloak-db-user
+      key: password
+
+  hostname:
+    hostname: keycloak.example.com
+
+  http:
+    httpEnabled: true
+
+  proxy:
+    headers: xforwarded
+
+  ingress:
+    enabled: false

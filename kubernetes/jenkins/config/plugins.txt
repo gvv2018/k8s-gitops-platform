@@ -1,0 +1,10 @@
+kubernetes:4230.v0069a_4c1f6d6
+git:5.5.0
+workflow-aggregator:600.vb_57cdd26fdd7
+configuration-as-code:1810.v9b_c30a_249042
+credentials-binding:657.v2b_19db_migration
+job-dsl:1.90
+oic-auth:4.328.v4a_2c99755065
+matrix-auth:3.2.5
+hashicorp-vault-plugin:414.v5389a_11d20ff
+ssh-slaves:2.973.v0c37e0f5b_a_2f

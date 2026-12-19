@@ -1,0 +1,30 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ca-issuer
+  namespace: headlamp
+spec:
+  ca:
+    secretName: ca-key-pair
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: ca-key-pair
+  namespace: headlamp
+spec:
+  refreshInterval: 60m
+  secretStoreRef:
+    name: vault-backend-cluster
+    kind: ClusterSecretStore
+  target:
+    name: ca-key-pair
+  data:
+    - secretKey: tls.crt
+      remoteRef:
+        key: kubernetes/ca-key-pair
+        property: tls.crt
+    - secretKey: tls.key
+      remoteRef:
+        key: kubernetes/ca-key-pair
+        property: tls.key

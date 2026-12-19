@@ -1,0 +1,26 @@
+jenkins:
+  nodes:
+    - permanent:
+        labelString: "cisco-bastion"
+        launcher:
+          ssh:
+            credentialsId: "slave_user"
+            host: "172.21.0.11"
+            port: 22
+            sshHostKeyVerificationStrategy: "nonVerifyingKeyVerificationStrategy"
+        mode: EXCLUSIVE
+        name: "cisco-automation"
+        remoteFS: "/home/serviceuser"
+        retentionStrategy: "always"
+    - permanent:
+        labelString: "bm-slave"
+        launcher:
+          ssh:
+            credentialsId: "slave_user"
+            host: "172.21.3.120"
+            port: 22
+            sshHostKeyVerificationStrategy: "nonVerifyingKeyVerificationStrategy"
+        mode: EXCLUSIVE
+        name: "jenkins-slave"
+        remoteFS: "/home/serviceuser"
+        retentionStrategy: "always"

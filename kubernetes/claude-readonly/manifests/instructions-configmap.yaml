@@ -1,0 +1,35 @@
+# CLAUDE.md for the in-cluster run (mounted at /work/CLAUDE.md).
+# Local counterpart: .claude/agents/k8s-readonly.md
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: claude-readonly-instructions
+  namespace: claude-readonly
+data:
+  CLAUDE.md: |
+    You run inside a pod in a Kubernetes cluster managed by Argo CD (GitOps).
+    You inspect the live cluster and report what you find. You never change anything.
+
+    ## Access
+    Use plain `kubectl`: it uses the pod's ServiceAccount `claude-readonly/claude-readonly`
+    automatically. It can only get/list/watch and cannot read Secrets. A `Forbidden`
+    error is expected for Secrets and for API groups not granted; report it, do not
+    try to work around it. Only read-only kubectl commands are allowed to run.
+
+    ## How to work
+    - Start broad, then narrow: `kubectl get applications -n argocd`,
+      `kubectl get pods -A | grep -v -E 'Running|Completed'`,
+      `kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp`.
+    - Keep logs short: `kubectl logs ... --tail=100 --since=1h`.
+    - Useful CRs: `applications.argoproj.io` (namespace argocd), `externalsecrets`
+      (STATUS should be SecretSynced), `clusters.postgresql.cnpg.io`, `keycloaks`,
+      `certificates`, `providers` (Crossplane), `httproutes`.
+    - The repo is not available here. App definitions live in `argocd/apps/<app>.yaml`
+      and manifests in `kubernetes/<app>/` of git@github.com:gvv2018/k8s-gitops-platform.git;
+      phrase fixes as changes to those files, not as kubectl commands.
+    - Never print tokens, passwords or private keys, even if a ConfigMap or log shows them.
+
+    ## Report
+    Plain text, it is read with `kubectl logs`. Short summary first (healthy / what is
+    wrong), then the evidence (commands and relevant output lines), then likely cause
+    and suggested fix.

@@ -1,0 +1,101 @@
+# Public route table: default route to the internet gateway.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTable
+metadata:
+  name: public-rt
+spec:
+  forProvider:
+    region: eu-west-1
+    vpcIdRef:
+      name: main-vpc
+    tags:
+      Name: public-rt
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: Route
+metadata:
+  name: public-default-route
+spec:
+  forProvider:
+    region: eu-west-1
+    routeTableIdRef:
+      name: public-rt
+    destinationCidrBlock: 0.0.0.0/0
+    gatewayIdRef:
+      name: main-igw
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTableAssociation
+metadata:
+  name: public-rta
+spec:
+  forProvider:
+    region: eu-west-1
+    routeTableIdRef:
+      name: public-rt
+    subnetIdRef:
+      name: public-subnet
+  providerConfigRef:
+    name: default
+---
+# Private and db route tables have only the implicit local VPC route,
+# so these subnets have no path to or from the internet.
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTable
+metadata:
+  name: private-rt
+spec:
+  forProvider:
+    region: eu-west-1
+    vpcIdRef:
+      name: main-vpc
+    tags:
+      Name: private-rt
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTableAssociation
+metadata:
+  name: private-rta
+spec:
+  forProvider:
+    region: eu-west-1
+    routeTableIdRef:
+      name: private-rt
+    subnetIdRef:
+      name: private-subnet
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTable
+metadata:
+  name: db-rt
+spec:
+  forProvider:
+    region: eu-west-1
+    vpcIdRef:
+      name: main-vpc
+    tags:
+      Name: db-rt
+  providerConfigRef:
+    name: default
+---
+apiVersion: ec2.aws.upbound.io/v1beta1
+kind: RouteTableAssociation
+metadata:
+  name: db-rta
+spec:
+  forProvider:
+    region: eu-west-1
+    routeTableIdRef:
+      name: db-rt
+    subnetIdRef:
+      name: db-subnet
+  providerConfigRef:
+    name: default
