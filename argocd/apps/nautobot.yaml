@@ -51,7 +51,7 @@ spec:
 
     - repoURL: https://nautobot.github.io/helm-charts/
       chart: nautobot
-      targetRevision: 3.2.1
+      targetRevision: 3.2.2
       helm: 
         releaseName: nautobot
         valueFiles:
@@ -69,3 +69,12 @@ spec:
       - CreateNamespace=true
       - ServerSideApply=true
       - ApplyOutOfSyncOnly=true
+      - RespectIgnoreDifferences=true
+
+  # The chart sets replicas; the KEDA HPA owns it (nautobot-scaledobject.yaml)
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: nautobot-default
+      jsonPointers:
+        - /spec/replicas

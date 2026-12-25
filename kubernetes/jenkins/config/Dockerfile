@@ -1,3 +1,7 @@
+# Jenkins controller with our CA certificates and plugins. Put the certificates in
+# certs/ first (see certs/README.md), then:
+#   docker build -t registry.example.com/platform/jenkins/jenkins-cert:2.591-jdk25 kubernetes/jenkins/config
+#   docker push registry.example.com/platform/jenkins/jenkins-cert:2.591-jdk25
 FROM jenkins/jenkins:2.591-jdk25
 
 USER root

@@ -78,6 +78,9 @@ rules:
       - external-secrets.io
       - generators.external-secrets.io
       - k8s.keycloak.org
+      - keda.sh
+      - eventing.keda.sh
+      - external.metrics.k8s.io
       - postgresql.cnpg.io
       - monitoring.coreos.com
       - opensearch.org

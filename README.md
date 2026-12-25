@@ -2,6 +2,24 @@
 
 Kubernetes cluster setup managed by Argo CD using the app-of-apps pattern.
 
+This repo is the source of truth for the platform services of an on-premises
+cluster. A root Application deploys everything in `argocd/apps/`; each app
+is a pinned Helm chart with its values, plain manifests, or both. Argo CD applies
+every push to `main`, and most apps also revert manual changes in the cluster
+(self-heal). Secrets stay in Vault, never in git.
+
+| Area | Components |
+|---|---|
+| Networking | Cilium (CNI, kube-proxy replacement, BGP), Gateway API |
+| Certificates and secrets | cert-manager, External Secrets Operator with HashiCorp Vault |
+| Login | Keycloak (OIDC) on a CloudNativePG Postgres cluster |
+| Storage | Nutanix CSI |
+| Monitoring and logs | Prometheus, Alertmanager, Grafana, Fluent Bit, OpenSearch |
+| Security | Falco |
+| Autoscaling | KEDA |
+| Infrastructure as code | Crossplane (Proxmox; AWS examples, disabled) |
+| Tools | Headlamp (cluster UI), Jenkins (CI/CD), Nautobot (network source of truth) |
+
 ## Layout
 
 ```
@@ -19,6 +37,7 @@ argocd/
     fluentbit-helm.yaml        # logs to OpenSearch
     headlamp.yaml
     jenkins.yaml               # jenkins (manifests) + jenkins-new-helm (chart + JCasC)
+    keda-helm.yaml             # KEDA (event-driven pod autoscaling)
     keycloak.yaml              # Keycloak (operator CR) + CloudNativePG Postgres cluster
     monitoring.yaml            # Grafana route, ExternalSecrets, etcd scraping
     prometheus-helm.yaml       # kube-prometheus-stack
@@ -31,12 +50,15 @@ kubernetes/
   <app>/
     values.yaml                # Helm values, referenced as $values/kubernetes/<app>/values.yaml
     manifests/                 # plain manifests, synced as a directory
+    image/Dockerfile           # images of the app for our own registry
   jenkins/config/              # JCasC (kustomize ConfigMap), Dockerfile, plugins.txt
 infra/
   proxmox-wc/                  # Crossplane Proxmox resources
   aws/vpc/, aws/ec2/           # Crossplane AWS resources (apps disabled)
 helm-values/
   argocd-values.yaml           # values for installing Argo CD itself
+scripts/
+  build-images.sh              # builds and pushes the images in kubernetes/*/
 ```
 
 Where an app folder has both `values.yaml` and plain manifests, the manifests
@@ -57,10 +79,11 @@ Update this table when you bump a chart.
 | crossplane-helm | crossplane | 2.5.0 | crossplane-system | https://charts.crossplane.io/stable |
 | external-secrets-helm | external-secrets | 2.15.0 | external-secrets | https://charts.external-secrets.io |
 | falco-helm | falco | 9.2.2 | falco | https://falcosecurity.github.io/charts |
-| fluent-bit-helm | fluent-bit | 0.59.0 | opensearch | https://fluent.github.io/helm-charts |
+| fluent-bit-helm | fluent-bit | 0.59.1 | opensearch | https://fluent.github.io/helm-charts |
 | headlamp | headlamp | 0.46.0 | headlamp | https://kubernetes-sigs.github.io/headlamp |
-| jenkins-new-helm | jenkins | 5.15.12 | jenkins | https://charts.jenkins.io |
-| nautobot-helm | nautobot | 3.2.1 | jenkins | https://nautobot.github.io/helm-charts |
+| jenkins-new-helm | jenkins | 5.15.26 | jenkins | https://charts.jenkins.io |
+| keda-helm | keda | 2.21.2 | keda | https://kedacore.github.io/charts |
+| nautobot-helm | nautobot | 3.2.2 | jenkins | https://nautobot.github.io/helm-charts |
 | nutanix-csi-helm | nutanix-csi-storage | 3.10.0 | ntnx-system | https://nutanix.github.io/helm-releases |
 | opensearch-operator-helm | opensearch-operator | 3.0.14 | opensearch | https://opensearch-project.github.io/opensearch-k8s-operator |
 | prometheus-stack-helm | kube-prometheus-stack | 96.3.0 | monitoring | https://prometheus-community.github.io/helm-charts |
@@ -115,6 +138,86 @@ the `argocd` namespace.
    ```
 3. Push.
 
+## Container images
+
+Every app folder has a Dockerfile for the images it uses:
+
+- Mirrors (`kubernetes/<app>/image/Dockerfile`): one `FROM ... AS <stage>` per
+  upstream image, unchanged. The upstream path and tag are kept, for example
+  `quay.io/jetstack/cert-manager-webhook` becomes
+  `registry.example.com/platform/jetstack/cert-manager-webhook`.
+- Custom builds: `nautobot/image`, `claude-readonly/image` and `jenkins/config`
+  (put the CA certificates in `jenkins/config/certs/` first).
+
+```
+docker login registry.example.com
+bash scripts/build-images.sh --list               # show all source files and targets
+bash scripts/build-images.sh --push keda falco    # selected apps
+bash scripts/build-images.sh --push               # everything
+```
+
+- Tags already in the registry are skipped; `--force` overwrites them.
+- When you bump a chart, update the tags in the app's Dockerfile as well.
+- Images are built for `linux/amd64`. Set `PLATFORM` or `REGISTRY` to change the
+  platform or the target registry.
+- The charts still pull from the upstream registries. Point an app's
+  `values.yaml` at the mirror only after its images are pushed.
+- The Crossplane Proxmox provider is a package, not a normal image. Copy it as is:
+  `skopeo copy --all docker://xpkg.upbound.io/valkiriaaquaticamendi/provider-proxmox-bpg:v1.18.0 docker://registry.example.com/platform/valkiriaaquaticamendi/provider-proxmox-bpg:v1.18.0`
+
+## Autoscaling with KEDA
+
+`keda-helm` (`argocd/apps/keda-helm.yaml`) installs KEDA and its CRDs in the
+`keda` namespace. It scales nothing by itself: add a `ScaledObject` next to the
+app it scales. KEDA then creates and owns the HPA, so do not add a separate one.
+
+Apps scaled today, both on CPU use read from Prometheus:
+
+| App | Deployment | Pods | Target per pod | ScaledObject |
+|---|---|---|---|---|
+| Headlamp | `headlamp/headlamp` | 1-2 | 0.2 cores | `kubernetes/headlamp/manifests/headlamp-scaledobject.yaml` |
+| Nautobot (web) | `jenkins/nautobot-default` | 2-5 | 0.6 cores | `kubernetes/nautobot/manifests/nautobot-scaledobject.yaml` |
+
+- Headlamp keeps the OIDC login state in pod memory, so a login can fail while
+  two pods run. Try again, or set `maxReplicaCount: 1`.
+- Nautobot Celery is not scaled: scaling workers down can kill running jobs, and
+  Beat must stay at one pod.
+
+Example, scaling on a Prometheus query:
+
+```yaml
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: <app>
+  namespace: <app>
+spec:
+  scaleTargetRef:
+    name: <deployment>        # kind defaults to Deployment
+  minReplicaCount: 2
+  maxReplicaCount: 10
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc:9090
+        query: sum(rate(http_requests_total{namespace="<app>"}[2m]))
+        threshold: "100"      # target value per replica
+```
+
+- Leave `replicas` out of the Deployment in git. Otherwise Argo CD self-heal
+  and the HPA keep overwriting each other. If a chart always sets it, add
+  `ignoreDifferences` for `/spec/replicas` and the `RespectIgnoreDifferences=true`
+  sync option to the Application.
+- `cpu` and `memory` triggers need metrics-server, which is not deployed from
+  this repo, and resource requests on the target pods.
+- Do not autoscale workloads managed by their own operator (CloudNativePG,
+  OpenSearch, Keycloak) by targeting their StatefulSets.
+
+```
+kubectl get scaledobjects,hpa -A
+kubectl get apiservice v1beta1.external.metrics.k8s.io   # AVAILABLE: True
+```
+
 ## Keycloak and Postgres
 
 Keycloak runs from the `Keycloak` CR in `kubernetes/keycloak/keycloak.yaml`
@@ -138,6 +241,23 @@ kubectl get clusters.postgresql.cnpg.io -n keycloak   # STATUS: Cluster in healt
 kubectl get backups,scheduledbackups -n keycloak
 kubectl get keycloak -n keycloak
 ```
+
+## Nautobot
+
+Nautobot runs in the `jenkins` namespace from the `nautobot-helm` chart, with an
+external MariaDB and the Redis bundled with the chart.
+
+| What | Value |
+|---|---|
+| Image | `registry.example.com/platform/nautobot/nautobot-vault`, built from `kubernetes/nautobot/image/Dockerfile` |
+| Image contents | Nautobot 2.4.x, `nautobot-bgp-models`, `hvac` (Vault client), AD/LDAP and OIDC login libraries |
+| Login | AD/LDAP, configured in `kubernetes/nautobot/values.yaml`. OIDC is installed but not configured |
+
+- The chart is made for Nautobot 3.x. It works with a 2.4 image as long as the
+  tag is set and `celery.celery_health_probes_as_files` is `false`. Remove that
+  line when the image moves to 3.x.
+- To upgrade: back up MariaDB, build and push the new image, then change the tag
+  in `values.yaml`. New pods run the database migrations when they start.
 
 ## Claude read-only access
 

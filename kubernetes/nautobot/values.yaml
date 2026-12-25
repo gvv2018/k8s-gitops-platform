@@ -6,7 +6,7 @@ nautobot:
   image:
     registry: "registry.example.com/platform"
     repository: "nautobot/nautobot-vault"
-    tag: "2.4.3-py3.11"
+    tag: "2.4.49-py3.11"
 
   extraEnvVars:
     - name: NAUTOBOT_AUTH_LDAP_BIND_DN
@@ -154,6 +154,9 @@ nautobot:
     ]
 
 celery:
+  # File-based probes need Nautobot >= 3.0.1; the image above is 2.4.x.
+  # Remove this line when the image moves to 3.x.
+  celery_health_probes_as_files: false
   livenessProbe:
     enabled: false
   readinessProbe:

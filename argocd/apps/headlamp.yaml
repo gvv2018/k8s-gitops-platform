@@ -40,3 +40,12 @@ spec:
       - CreateNamespace=true
       - ServerSideApply=true
       - ApplyOutOfSyncOnly=true
+      - RespectIgnoreDifferences=true
+
+  # The chart always sets replicas; the KEDA HPA owns it (headlamp-scaledobject.yaml)
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: headlamp
+      jsonPointers:
+        - /spec/replicas

@@ -1,0 +1,24 @@
+---
+# Web pods only. Do not add the Celery deployments here: scaling workers down can
+# kill running jobs, and nautobot-celery-beat must stay at one replica.
+# Keep nautobot.autoscaling.enabled off in values.yaml: KEDA owns the HPA.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: nautobot-default
+  namespace: jenkins
+  annotations:
+    # Lets the app sync on a new cluster before keda-helm has installed the CRD
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  scaleTargetRef:
+    name: nautobot-default
+  minReplicaCount: 2
+  maxReplicaCount: 5
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc:9090
+        # CPU cores used by all Nautobot web pods
+        query: sum(rate(container_cpu_usage_seconds_total{namespace="jenkins",pod=~"nautobot-default-.*",container="nautobot"}[2m]))
+        threshold: "0.6"      # target CPU cores per replica (limit is 1)

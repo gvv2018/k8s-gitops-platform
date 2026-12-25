@@ -1,0 +1,24 @@
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: headlamp
+  namespace: headlamp
+  annotations:
+    # Lets the app sync on a new cluster before keda-helm has installed the CRD
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  scaleTargetRef:
+    name: headlamp
+  # Headlamp keeps the OIDC login state in pod memory: with more than one pod, a
+  # login fails if /oidc and /oidc-callback reach different pods. Keep min at 1
+  # and max low.
+  minReplicaCount: 1
+  maxReplicaCount: 2
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://prometheus-kube-prometheus-prometheus.monitoring.svc:9090
+        # CPU cores used by all headlamp pods
+        query: sum(rate(container_cpu_usage_seconds_total{namespace="headlamp",container="headlamp"}[2m]))
+        threshold: "0.2"      # target CPU cores per replica
