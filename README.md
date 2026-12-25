@@ -17,7 +17,7 @@ every push to `main`, and most apps also revert manual changes in the cluster
 | Monitoring and logs | Prometheus, Alertmanager, Grafana, Fluent Bit, OpenSearch |
 | Security | Falco |
 | Autoscaling | KEDA |
-| Infrastructure as code | Crossplane (Proxmox; AWS examples, disabled) |
+| Infrastructure as code | Crossplane with the Proxmox provider; Proxmox and AWS resources as disabled examples |
 | Tools | Headlamp (cluster UI), Jenkins (CI/CD), Nautobot (network source of truth) |
 
 ## Layout
@@ -44,8 +44,8 @@ argocd/
     nautobot.yaml              # nautobot (manifests) + nautobot-helm
     nutanix-csi-helm.yaml      # nutanix-csi-helm + nutanix-csi (manifests)
     opensearch.yaml            # opensearch (manifests) + opensearch-operator-helm
-    proxmox-wc.yaml            # Proxmox resources from infra/proxmox-wc
-    *.example                  # disabled (Argo CD only reads .yaml/.yml/.json)
+    *.example                  # disabled examples: proxmox-wc, infra-aws-vpc, infra-aws-ec2
+                               # (Argo CD only reads .yaml/.yml/.json)
 kubernetes/
   <app>/
     values.yaml                # Helm values, referenced as $values/kubernetes/<app>/values.yaml
@@ -53,7 +53,7 @@ kubernetes/
     image/Dockerfile           # images of the app for our own registry
   jenkins/config/              # JCasC (kustomize ConfigMap), Dockerfile, plugins.txt
 infra/
-  proxmox-wc/                  # Crossplane Proxmox resources
+  proxmox-wc/                  # Crossplane Proxmox resources (app disabled)
   aws/vpc/, aws/ec2/           # Crossplane AWS resources (apps disabled)
 helm-values/
   argocd-values.yaml           # values for installing Argo CD itself
@@ -482,6 +482,42 @@ kubectl get applications -n argocd
 kubectl get externalsecrets -A
 kubectl get pods -n crossplane-system
 kubectl get providers
+```
+
+## Proxmox resources (example, disabled)
+
+`argocd/apps/proxmox-wc.yaml.example` shows how to manage a Proxmox VE cluster
+from git with Crossplane. It deploys `infra/proxmox-wc`:
+
+| File | Creates | State |
+|---|---|---|
+| `firewall/webaccess.yaml` | firewall rules for node `pm-01`: allow listed sources, drop everything else | deployed with the app |
+| `network/vmbr1.yaml.example` | bridge `vmbr1` on `bond1`, VLAN 88 on it | example |
+| `network/test-vlan-99.yaml.example` | VLAN 99 on `vmbr0` | example |
+| `vms/test-vm-01.yaml.example` | VM with 2 cores, 2 GB RAM, 10 GB disk on `vmbr1`, VLAN 88 | example |
+
+The Proxmox provider and its credentials are not part of the example: the
+`crossplane-proxmox` app (`argocd/apps/crossplane.yaml`) deploys them.
+
+To enable it:
+
+1. Store the Proxmox API access in Vault:
+   ```
+   vault kv put secret/kubernetes/proxmox-wc \
+     endpoint=https://<proxmox-host>:8006/ api_token='<user>@<realm>!<token-name>=<secret>' insecure=false
+   ```
+2. Replace the node name, addresses, bridge and datastore with your own. Check
+   `firewall/webaccess.yaml` first: its last rule drops all other inbound
+   traffic, so a wrong source address can lock you out of the node.
+3. Rename the resource files you want from `.yaml.example` to `.yaml`, then
+   `argocd/apps/proxmox-wc.yaml.example` to `proxmox-wc.yaml`, and push.
+
+All resources use `deletionPolicy: Orphan`: deleting them in Kubernetes leaves
+the real VM, network or firewall rules in Proxmox.
+
+```
+kubectl get managed                    # SYNCED and READY: True
+kubectl get providers.pkg.crossplane.io
 ```
 
 ## AWS network (disabled)
