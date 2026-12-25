@@ -92,7 +92,7 @@ Charts and CRDs taken from git instead of a Helm repository:
 
 | Application | Source | Version |
 |---|---|---|
-| cilium-helm | Gateway API CRDs (`kubernetes-sigs/gateway-api`, `config/crd/standard`) | v1.6.1 |
+| cilium-helm | Gateway API CRDs (`kubernetes-sigs/gateway-api`, `config/crd/standard`) | v1.6.3 |
 
 To see the latest version of a chart (no `helm repo add` needed):
 
